@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-bb-invoke"
+description = "Enables the bb_invoke command without any pre-configured scope."
+commands.allow = ["bb_invoke"]
+
+[[permission]]
+identifier = "deny-bb-invoke"
+description = "Denies the bb_invoke command without any pre-configured scope."
+commands.deny = ["bb_invoke"]

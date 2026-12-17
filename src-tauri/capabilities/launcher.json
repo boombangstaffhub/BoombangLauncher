@@ -1,0 +1,6 @@
+{
+  "identifier": "launcher",
+  "description": "Ventanas propias del launcher (launcher y BB Hub)",
+  "windows": ["launcher", "hub-*"],
+  "permissions": ["core:default", "allow-bb-invoke"]
+}

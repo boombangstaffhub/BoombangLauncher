@@ -1,0 +1,37 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "BoomBang Launcher",
+  "version": "../package.json",
+  "identifier": "tv.boombang.launcher",
+  "build": {
+    "frontendDist": "../dist-web",
+    "beforeBuildCommand": "node tools/build-web.mjs",
+    "beforeDevCommand": "node tools/build-web.mjs"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [],
+    "security": {
+      "csp": null,
+      "capabilities": ["launcher", "game"]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["icons/icon.ico", "icons/icon.png"],
+    "publisher": "boombangstaffhub",
+    "shortDescription": "BoomBang Launcher",
+    "longDescription": "Launcher no oficial para BoomBang (HTML5).",
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper", "silent": true },
+      "nsis": {
+        "installMode": "currentUser",
+        "displayLanguageSelector": false,
+        "languages": ["Spanish"],
+        "installerIcon": "icons/icon.ico",
+        "installerHooks": "./installer-hooks.nsh"
+      }
+    }
+  }
+}

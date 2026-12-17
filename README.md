@@ -16,7 +16,6 @@ Launcher de escritorio **no oficial** para jugar a [BoomBang](https://www.boomba
   - Atajos de teclado configurables para cada botón.
 - **BB Hub**: panel para configurar la Smart Bar, calibrar el upper, copiar la configuración a tus otros perfiles y ajustar la vista del cliente.
 - **Autoclick integrado** (desactivado por defecto): F3 guarda la posición del ratón, F1 empieza y F2 para (teclas y velocidad configurables en el BB Hub). Dentro de BoomBang los clics van directos al juego y **tu ratón queda libre**.
-- **Subir datos**: dos de tus perfiles suben besos, cócteles o flores en segundo plano, sin abrir ninguna ventana y aunque apagues las pantallas. Una cuenta envía desde la baldosa blanca y la otra acepta desde la roja. Necesitas: las dos cuentas con auto-login, la isla en Favoritas, permisos en la isla (o la contraseña del área) y una baldosa roja con una blanca al lado en el área.
 - **Aviso de objetos**: un sonido suave cuando cae un objeto que le hayas enseñado (BB Hub → Avisos). Solo avisa; recogerlo lo haces tú.
 - **7 diseños animados** para el launcher: Galaxy Crystal, Aurora Boreal, Inferno, Océano, Sakura, Neon Retro y Halloween.
 
@@ -34,16 +33,16 @@ Abre `BoomBang-Launcher-Setup.exe`, sigue el instalador y listo: crea un acceso 
 <details>
 <summary>Ejecutar desde el código (para desarrolladores)</summary>
 
-Necesitas [Node.js](https://nodejs.org/) (LTS).
+Necesitas [Node.js](https://nodejs.org/) (LTS) y [Rust](https://rustup.rs/) (Windows, con las herramientas de C++ de Visual Studio).
 
 ```bash
 git clone https://github.com/boombangstaffhub/BoombangLauncher.git
 cd BoombangLauncher
 npm install
-npm start
+npm run dev
 ```
 
-O descarga el código como ZIP y haz doble clic en `Iniciar.bat`. Para generar el instalador en tu PC: `npm run dist` (queda en `dist/`).
+Para generar el instalador en tu PC: `npm run build` (queda en `src-tauri/target/release/bundle/nsis/`).
 </details>
 
 ## Primeros pasos
@@ -109,23 +108,22 @@ El launcher se actualiza solo:
 
 ## Estructura
 
+Desde la 2.0 el launcher es una app de [Tauri](https://tauri.app/): el núcleo está en Rust (`src-tauri/`) y las páginas usan WebView2, el navegador de Windows.
+
 | Archivo | Para qué sirve |
 |---|---|
-| `main.js` | Proceso principal: ventanas, perfiles, ajustes, autoclick |
+| `src-tauri/src/main.rs` | Arranque, bandeja del sistema, comprobación del servidor |
+| `src-tauri/src/core.rs` | Ventanas: launcher, una por cuenta de juego, BB Hub |
+| `src-tauri/src/ipc.rs` | Todo lo que piden las páginas (perfiles, ajustes, Smart Bar, Hub…) |
+| `src-tauri/src/store.rs`, `creds.rs` | Datos en `%APPDATA%\BoomBangLauncher` y cuentas cifradas con Windows |
+| `src-tauri/src/autoclick.rs` | El autoclick |
+| `src-tauri/src/net.rs` | Ping, servidor y noticias |
+| `src-tauri/src/catalog.rs` | Comando `:objeto` del chat: precio de rares |
+| `src-tauri/src/discord.rs` | Burbujas de chat de Discord (mensajes directos) |
+| `src-tauri/src/updater.rs` | Actualizaciones desde GitHub Releases |
 | `index.html`, `renderer.js`, `style.css`, `galaxy.js` | Ventana del launcher y sus diseños animados |
 | `game-preload.js` | Se ejecuta dentro del juego: auto-login, vista del cliente, ping |
-| `smartbar.js` | La Smart Bar (botones, upper rápido, atajos) |
-| `marker.js` | Screen Marker de Sendero Oculto |
-| `fps-limit.js` | Límite de FPS del juego |
-| `hub-fonts.js` | Letra Baloo 2 (licencia OFL) del BB Hub |
-| `quality-lock.js` | Calidad fija: evita que el juego se baje la resolución solo (parpadeos negros) |
-| `catalog.js` / `objcmd.js` | Comando `:objeto` del chat: precio de rares del catálogo de la web |
-| `loading-screen.js` | Pantalla de carga con el diseño del launcher |
-| `discord.js` / `discord-bubble.js` | Burbujas de chat de Discord (mensajes directos) |
-| `drops.js`, `pixi-hook.js`, `visual.js` | Aviso de objetos (por su nombre en el juego; por forma como respaldo) |
-| `client-hub.js`, `client-hub.css`, `hub-window.html` | El BB Hub |
-| `subir-datos.js`, `subir.js` | Subir datos: las dos cuentas en segundo plano y su pantalla en el launcher |
-| `rtt.js` | Medición del ping |
-| `autoclick.cs`, `autoclick.ps1` | El autoclick |
-| `updater.js`, `update.json` | Actualizaciones desde GitHub |
+| `smartbar.js`, `marker.js`, `fps-limit.js`, `quality-lock.js`, `objcmd.js`, `loading-screen.js`, `discord-bubble.js` | Partes del cliente dentro del juego |
+| `client-hub.js`, `client-hub.css`, `hub-fonts.js` | El BB Hub |
+| `web/`, `tools/build-web.mjs` | Puente entre las páginas y Rust; junta todo en `dist-web/` |
 | `.github/workflows/release.yml` | Crea el instalador y la Release en cada versión nueva |

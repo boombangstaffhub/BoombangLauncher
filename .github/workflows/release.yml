@@ -1,21 +1,23 @@
-# Builds the Windows installer and publishes it as a GitHub Release
-# every time "version" in package.json changes on main.
+# Instalador de Windows (Tauri). Dos caminos:
+#  - rama v2-rust: versión de PRUEBAS ("BoomBang Launcher Pruebas", otra carpeta de datos, no se actualiza sola)
+#    publicada como pre-release "pruebas" (los launchers instalados no la ven: solo miran la última versión normal).
+#  - main: cuando cambia "version" en package.json, la Release normal con latest.yml (la 1.9.x se actualiza sola a ella).
 name: Release
 
 on:
   push:
-    branches: [main]
+    branches: [main, v2-rust]
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: release
-  cancel-in-progress: false
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  release:
+  build:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -25,7 +27,7 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Version
+      - name: Qué se construye
         id: v
         shell: bash
         env:
@@ -33,36 +35,75 @@ jobs:
         run: |
           VERSION=$(node -p "require('./package.json').version")
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          ASSETS=$(gh release view "v$VERSION" --json assets --jq '.assets[].name' 2>/dev/null || true)
-          if echo "$ASSETS" | grep -qx 'latest.yml' && echo "$ASSETS" | grep -qx 'BoomBang-Launcher-Setup.exe'; then
-            echo "Release v$VERSION already published, nothing to do."
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-          else
-            if gh release view "v$VERSION" >/dev/null 2>&1; then
-              echo "Removing incomplete release v$VERSION"
-              gh release delete "v$VERSION" --yes --cleanup-tag
+          if [ "$GITHUB_REF_NAME" = "main" ]; then
+            echo "kind=release" >> "$GITHUB_OUTPUT"
+            ASSETS=$(gh release view "v$VERSION" --json assets --jq '.assets[].name' 2>/dev/null || true)
+            if echo "$ASSETS" | grep -qx 'latest.yml' && echo "$ASSETS" | grep -qx 'BoomBang-Launcher-Setup.exe'; then
+              echo "La versión v$VERSION ya está publicada."
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+            else
+              gh release view "v$VERSION" >/dev/null 2>&1 && gh release delete "v$VERSION" --yes --cleanup-tag
+              echo "skip=false" >> "$GITHUB_OUTPUT"
             fi
+          else
+            echo "kind=pruebas" >> "$GITHUB_OUTPUT"
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Install
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.v.outputs.skip == 'false'
+
+      - uses: Swatinem/rust-cache@v2
+        if: steps.v.outputs.skip == 'false'
+        with:
+          workspaces: src-tauri
+
+      - name: Instalar
         if: steps.v.outputs.skip == 'false'
         run: npm ci --no-audit --no-fund
 
-      - name: Build installer
+      - name: Construir
         if: steps.v.outputs.skip == 'false'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npx electron-builder --win --publish never
+        shell: bash
+        run: |
+          set -o pipefail
+          node tools/build-web.mjs
+          if [ "${{ steps.v.outputs.kind }}" = "pruebas" ]; then
+            npx tauri build --features pruebas --config src-tauri/tauri.pruebas.conf.json 2>&1 | tee build.log
+          else
+            npx tauri build 2>&1 | tee build.log
+          fi
 
-      - name: Publish release
+      - name: Errores de compilación (visibles en el resumen)
+        if: failure()
+        shell: bash
+        run: |
+          [ -f build.log ] || exit 0
+          awk '/^error/{p=1;b=""} p{b=b $0 "%0A"} /^$/{if(p){print b};p=0}' build.log | grep -E '^error' | head -20 | while IFS= read -r block; do
+            echo "::error title=cargo::${block:0:3500}"
+          done
+          tail -c 3000 build.log | tr '\n' '\r' | sed 's/\r/%0A/g' | sed 's/^/::error title=final del registro::/'; echo
+
+      - name: Publicar
         if: steps.v.outputs.skip == 'false'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VERSION="${{ steps.v.outputs.version }}"
-          ls -la dist
-          node -e "const {notesFor}=require('./updater');process.stdout.write(notesFor(require('fs').readFileSync('CHANGELOG.md','utf8'),'$VERSION')||'Versión $VERSION')" > notes.md
-          gh release create "v$VERSION" --title "BoomBang Launcher $VERSION" --notes-file notes.md --target "$GITHUB_SHA" \
-            "dist/BoomBang-Launcher-Setup.exe" "dist/BoomBang-Launcher-Setup.exe.blockmap" "dist/latest.yml"
+          EXE=$(ls src-tauri/target/release/bundle/nsis/*-setup.exe | head -1)
+          mkdir -p out
+          if [ "${{ steps.v.outputs.kind }}" = "pruebas" ]; then
+            cp "$EXE" "out/BoomBang-Launcher-Pruebas-Setup.exe"
+            gh release delete pruebas --yes --cleanup-tag 2>/dev/null || true
+            gh release create pruebas --prerelease --title "BoomBang Launcher $VERSION (pruebas)" \
+              --notes "Versión de pruebas de la rama v2-rust ($GITHUB_SHA). Se instala aparte: no toca el launcher normal." \
+              --target "$GITHUB_SHA" "out/BoomBang-Launcher-Pruebas-Setup.exe"
+          else
+            cp "$EXE" "out/BoomBang-Launcher-Setup.exe"
+            node tools/latest-yml.mjs out/BoomBang-Launcher-Setup.exe "$VERSION" > out/latest.yml
+            cat out/latest.yml
+            node tools/notes.mjs "$VERSION" > notes.md
+            gh release create "v$VERSION" --title "BoomBang Launcher $VERSION" --notes-file notes.md --target "$GITHUB_SHA" \
+              "out/BoomBang-Launcher-Setup.exe" "out/latest.yml"
+          fi

@@ -1,0 +1,9 @@
+{
+  "productName": "BoomBang Launcher Pruebas",
+  "identifier": "tv.boombang.launcher.pruebas",
+  "bundle": {
+    "windows": {
+      "nsis": { "installerHooks": "./installer-hooks-pruebas.nsh" }
+    }
+  }
+}

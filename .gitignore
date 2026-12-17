@@ -13,3 +13,9 @@ Thumbs.db
 
 # Los datos de cada usuario (perfiles, contraseñas cifradas, ajustes) NO viven aquí:
 # el launcher los guarda en %APPDATA%\BoomBangLauncher, fuera del proyecto.
+
+# 2.0 (Tauri): lo que se genera al construir
+dist-web/
+web/shims/vfs.generated.js
+src-tauri/target/
+src-tauri/gen/

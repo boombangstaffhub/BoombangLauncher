@@ -1,5 +1,16 @@
 # Cambios
 
+## 2.0.0
+
+- **Launcher nuevo por dentro, hecho en Rust.** Se ve y funciona igual, pero ya no lleva un Chrome entero dentro (Electron): usa el navegador de Windows (WebView2), que ya está en el PC.
+  - **Mucho más ligero**: el instalador y la carpeta del programa ocupan una fracción de lo de antes, arranca antes y gasta menos memoria con el launcher abierto.
+  - **El autoclick va dentro del launcher**: ya no abre PowerShell por detrás. Mismas teclas y mismo intervalo.
+  - **El ping se mide directamente** (sin abrir ping.exe cada vez).
+- **Todo lo tuyo se conserva**: perfiles, ajustes, Smart Bar, BB Hub, fondos y cuentas guardadas. La primera vez cada cuenta vuelve a entrar sola con su usuario y contraseña guardados.
+- **Más seguro**: cada ventana del juego solo puede leer la contraseña de su propia cuenta.
+- **«Subir datos» ya no está en el launcher.**
+- Al instalar la 2.0 se quita sola la versión anterior.
+
 ## 1.9.4
 
 - **6 fondos nuevos con efectos** (Ajustes → Diseño):

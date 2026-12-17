@@ -1,0 +1,7 @@
+{
+  "identifier": "game",
+  "description": "Ventanas del juego: solo el puente del launcher, solo desde las páginas de BoomBang",
+  "windows": ["game-*"],
+  "remote": { "urls": ["https://www.boombang.tv/*", "https://boombang.tv/*", "https://static.boombang.tv/*"] },
+  "permissions": ["allow-bb-invoke"]
+}

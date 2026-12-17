@@ -4,45 +4,35 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>BB Hub</title>
+  <script src="bridge.js"></script>
+  <script src="hub-fonts-data.js"></script>
 </head>
 <body class="bb-hub-standalone">
 <script>
 (() => {
-  const { ipcRenderer } = require('electron');
-  const path = require('path');
-  const fs = require('fs');
+  const ipcRenderer = window.__bbBridge.ipcRenderer;
   window.ipcRenderer = ipcRenderer;
   window.__BB_HUB_STANDALONE__ = true;
-
   const qs = new URLSearchParams(location.search);
   const profileId = qs.get('profileId') || '';
   const requestedTab = qs.get('tab') || 'home';
   const profileNameFromQuery = qs.get('profileName') || 'BoomBang';
   window.profileId = profileId;
-
-  const boot = ctx => {
+  const boot = async ctx => {
     window.profileName = ctx?.profileName || profileNameFromQuery;
     window.clientSettings = ctx?.clientSettings || {};
     window.sessionStartedAt = Number(ctx?.sessionStartedAt) || Date.now();
     window.statusMessage = { state: 'connected', latency: null };
     window.currentFps = 0;
-    window.__BB_HUB_CSS__ = require(path.join(__dirname, 'hub-fonts.js')).withFonts(fs.readFileSync(path.join(__dirname, 'client-hub.css'), 'utf8'));
+    const css = await fetch('client-hub.css').then(r => r.text()).catch(() => '');
+    window.__BB_HUB_CSS__ = (window.__BB_HUB_FONTS__ || '') + '\n' + css;
     const script = document.createElement('script');
     script.src = 'client-hub.js';
-    script.dataset.requestedTab = requestedTab;
-    script.onload = () => {
-      if (typeof window.__BB_HUB_OPEN_TAB__ === 'function') {
-        window.__BB_HUB_OPEN_TAB__(requestedTab);
-      }
-    };
+    script.onload = () => { if (typeof window.__BB_HUB_OPEN_TAB__ === 'function') window.__BB_HUB_OPEN_TAB__(requestedTab); };
     document.body.appendChild(script);
   };
-
   ipcRenderer.invoke('hub:get-context', profileId).then(boot).catch(() => boot(null));
-
-  ipcRenderer.on('hub:open-tab', (_event, tab) => {
-    if (typeof window.__BB_HUB_OPEN_TAB__ === 'function') window.__BB_HUB_OPEN_TAB__(tab || 'home');
-  });
+  ipcRenderer.on('hub:open-tab', (_e, tab) => { if (typeof window.__BB_HUB_OPEN_TAB__ === 'function') window.__BB_HUB_OPEN_TAB__(tab || 'home'); });
 })();
 </script>
 </body>
