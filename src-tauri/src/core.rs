@@ -248,6 +248,7 @@ pub fn create_game(profile: &Value) -> Result<(), String> {
   if store::truthy(&settings["hideLauncherOnGameLaunch"]) {
     if let Some(l) = launcher() {
       let _ = l.hide();
+      launcher_background(&l, true);
     }
   }
   Ok(())
@@ -344,6 +345,9 @@ pub fn create_launcher() -> Result<WebviewWindow, String> {
     })
     .build()
     .map_err(|e| e.to_string())?;
+  if !win.is_visible().unwrap_or(true) {
+    launcher_background(&win, true);
+  }
   let w2 = win.clone();
   win.on_window_event(move |ev| match ev {
     WindowEvent::CloseRequested { api, .. } => {
@@ -351,17 +355,17 @@ pub fn create_launcher() -> Result<WebviewWindow, String> {
       if !core().quitting.load(Ordering::Relaxed) && store::truthy(&st["minimizeToTray"]) && core().tray.lock().unwrap().is_some() {
         api.prevent_close();
         let _ = w2.hide();
+        launcher_background(&w2, true);
       }
     }
     WindowEvent::Resized(_) => {
-      if store::truthy(&store::read_settings()["rememberWindowSize"]) && !w2.is_maximized().unwrap_or(false) && !w2.is_minimized().unwrap_or(false) {
+      let minimized = w2.is_minimized().unwrap_or(false);
+      launcher_background(&w2, minimized || !w2.is_visible().unwrap_or(true));
+      if !minimized && !w2.is_maximized().unwrap_or(false) && store::truthy(&store::read_settings()["rememberWindowSize"]) {
         if let (Ok(size), Ok(scale)) = (w2.inner_size(), w2.scale_factor()) {
           let l = size.to_logical::<f64>(scale);
           if l.width >= 1000.0 && l.height >= 680.0 {
-            let mut st = store::read_settings();
-            st["windowWidth"] = json!(l.width.round());
-            st["windowHeight"] = json!(l.height.round());
-            let _ = store::write_settings(&st);
+            save_launcher_size(l.width.round(), l.height.round());
           }
         }
       }
@@ -376,11 +380,35 @@ pub fn create_launcher() -> Result<WebviewWindow, String> {
   Ok(win)
 }
 
+/// Launcher escondido o minimizado: fondo animado parado y WebView2 en reposo (solo cuando cambia).
+static LAUNCHER_BG: AtomicBool = AtomicBool::new(false);
+pub fn launcher_background(w: &WebviewWindow, bg: bool) {
+  if LAUNCHER_BG.swap(bg, Ordering::Relaxed) != bg {
+    wv::set_background(w, bg);
+  }
+}
+
+/// Al arrastrar el borde llegan decenas de tamaños por segundo: se guarda solo el último, medio segundo después.
+static SIZE_GEN: AtomicU64 = AtomicU64::new(0);
+fn save_launcher_size(width: f64, height: f64) {
+  let generation = SIZE_GEN.fetch_add(1, Ordering::Relaxed) + 1;
+  tauri::async_runtime::spawn(async move {
+    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    if SIZE_GEN.load(Ordering::Relaxed) == generation {
+      let mut st = store::read_settings();
+      st["windowWidth"] = json!(width);
+      st["windowHeight"] = json!(height);
+      let _ = store::write_settings(&st);
+    }
+  });
+}
+
 pub fn show_launcher() {
   match launcher() {
     Some(w) => {
       let _ = w.unminimize();
       let _ = w.show();
+      launcher_background(&w, false);
       let _ = w.set_focus();
     }
     None => {

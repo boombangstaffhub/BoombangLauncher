@@ -1,6 +1,6 @@
 {
   "name": "boombang-launcher",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Launcher no oficial para BoomBang (HTML5): perfiles, Smart Bar, BB Hub, autoclick y diseños animados. Núcleo en Rust (Tauri + WebView2).",
   "private": true,
   "author": "boombangstaffhub",

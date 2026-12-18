@@ -368,6 +368,7 @@ async fn dispatch(ch: &str, a: &[Value], own: Option<String>) -> Result<Value, S
     "launcher:hide" => {
       if let Some(l) = core::launcher() {
         let _ = l.hide();
+        core::launcher_background(&l, true);
       }
       Value::Null
     }

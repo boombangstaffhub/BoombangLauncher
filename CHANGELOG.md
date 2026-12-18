@@ -1,5 +1,10 @@
 # Cambios
 
+## 2.0.1
+
+- **El launcher descansa de verdad cuando no lo ves**: escondido, minimizado o en la bandeja, el fondo animado se para y WebView2 deja de dibujar y baja su memoria. Al volver sigue igual que lo dejaste. El juego no se para nunca.
+- Al cambiar el tamaño de la ventana el tamaño se guarda una sola vez al soltar, no decenas de veces por segundo.
+
 ## 2.0.0
 
 - **Launcher nuevo por dentro, hecho en Rust.** Se ve y funciona igual, pero ya no lleva un Chrome entero dentro (Electron): usa el navegador de Windows (WebView2), que ya está en el PC.

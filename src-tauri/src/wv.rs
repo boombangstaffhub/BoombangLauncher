@@ -82,6 +82,29 @@ pub fn set_muted<R: Runtime>(w: &WebviewWindow<R>, muted: bool) {
   });
 }
 
+/// Ventana en segundo plano (escondida o minimizada): WebView2 deja de pintar, baja su memoria y la página
+/// para sus animaciones. Al volver, todo sigue donde estaba. Solo para el launcher: el juego nunca se para.
+#[cfg(windows)]
+pub fn set_background<R: Runtime>(w: &WebviewWindow<R>, bg: bool) {
+  use webview2_com::Microsoft::Web::WebView2::Win32::*;
+  use windows::core::Interface;
+  let _ = w.eval(&format!("try{{window.__BB_BG_PAUSE__&&window.__BB_BG_PAUSE__({bg})}}catch(e){{}}"));
+  let _ = w.with_webview(move |pw| unsafe {
+    let ctrl = pw.controller();
+    let _ = ctrl.SetIsVisible((!bg).into());
+    if let Ok(core) = ctrl.CoreWebView2() {
+      if let Ok(c19) = core.cast::<ICoreWebView2_19>() {
+        let _ = c19.SetMemoryUsageTargetLevel(if bg { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW } else { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL });
+      }
+    }
+  });
+}
+
+#[cfg(not(windows))]
+pub fn set_background<R: Runtime>(w: &WebviewWindow<R>, bg: bool) {
+  let _ = w.eval(&format!("try{{window.__BB_BG_PAUSE__&&window.__BB_BG_PAUSE__({bg})}}catch(e){{}}"));
+}
+
 #[cfg(not(windows))]
 pub fn set_muted<R: Runtime>(_w: &WebviewWindow<R>, _muted: bool) {}
 
