@@ -1,32 +1,12 @@
 # Cambios
 
-## 2.0.6
-
-- Subir datos: las dos ventanas escondidas ya no están una encima de la otra; cada una tiene su sitio fuera de la pantalla.
-
-## 2.0.5
-
-- Subir datos: la cuenta que recibe se quedaba con **su propia ficha abierta** (el cartel sale encima de su Keko y un clic de más la abría) y así ya no le salían más carteles. Ahora espera un poco tras aceptar y, si la ficha está abierta, la cierra.
-
-## 2.0.4
-
-- Subir datos: la cuenta que recibe da **un solo clic** al aceptar y espera a que se cierre el cartel. Antes seguía clicando en el mismo sitio y, tras el primer dato, ya no le llegaban más carteles. Si se le queda abierta una ficha, la cierra.
-- Al empezar, cada dato vuelve siempre a su espera (Beso 3100, Flor 4900, Cóctel 8800).
-- La espera ya no sube cuando el problema es que el cartel no llega (solo cuando de verdad va lento).
-- Si el cartel no llega, guarda una captura de lo que ve esa cuenta (subir-recibe.png en la carpeta de datos).
-
-## 2.0.3
-
-- Subir datos: la cuenta que recibe ya no se queda parada después del primer dato. Las dos cuentas escondidas siguen «despiertas» y con el juego moviéndose aunque no se vean.
-- Si a la que recibe no le sale el cartel de aceptar, lo explica en el registro y, a la tercera, le recarga el juego sola.
-- Arreglado el aviso «No se pudo abrir: ... already exists» al empezar.
-
-## 2.0.2
+## 2.1.0
 
 - **Vuelve «Subir datos»**, con todo lo de la 1.9.4: dos cuentas guardadas en segundo plano (la de la baldosa blanca envía y la de la roja acepta), sin ventanas a la vista y siguiendo aunque apagues las pantallas.
   - Siempre entra por Islas → Favoritas → tu isla → tu área. Si el área tiene contraseña la escribe sola (se guarda cifrada).
   - Encuentra solo la baldosa roja y la blanca y las recuerda por área.
-  - Espera de cada dato: Beso 3100 ms, Flor 4900, Cóctel 8800. Si se cuelga «Enviado a», cancela, vuelve a enviar y sube un poco la espera; cuando va bien, vuelve poco a poco a tu valor.
+  - Al empezar, cada dato va a su espera: Beso 3100 ms, Flor 4900, Cóctel 8800. Si se cuelga «Enviado a», cancela, vuelve a enviar y sube un poco la espera; cuando va bien, vuelve poco a poco a su valor.
+  - Las dos cuentas escondidas tienen cada una su sitio y siguen despiertas aunque no se vean. Si a la que recibe no le llegan los datos, se le recarga el juego sola.
   - Si se va la conexión o hay mantenimiento, vuelve a entrar e ir a la isla. Si sale un CAPTCHA te trae esa ventana para que lo resuelvas.
 - Mientras una cuenta está subiendo datos no se puede abrir el juego con ella.
 
