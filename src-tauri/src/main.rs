@@ -9,6 +9,7 @@ mod discord;
 mod ipc;
 mod net;
 mod store;
+mod subir;
 mod updater;
 mod wv;
 
@@ -86,6 +87,7 @@ fn main() {
         api.prevent_exit();
       } else {
         autoclick::stop();
+        subir::stop("saliendo");
       }
     }
   });

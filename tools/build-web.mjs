@@ -30,12 +30,11 @@ fs.copyFileSync(r('web/bridge.js'), path.join(out, 'bridge.js'));
 
 // ---- launcher
 let html = fs.readFileSync(r('index.html'), 'utf8');
-html = html.replace(/<script[^>]*src="subir\.js"[^>]*><\/script>\s*/g, '');
 html = html.replace(/<script/, '<script src="bridge.js"></script>\n  <script src="launcher-api.js"></script>\n  <script');
 fs.writeFileSync(path.join(out, 'index.html'), html);
-for (const f of ['style.css', 'renderer.js', 'galaxy.js', 'client-hub.css', 'client-hub.js']) fs.copyFileSync(r(f), path.join(out, f));
+for (const f of ['style.css', 'renderer.js', 'galaxy.js', 'client-hub.css', 'client-hub.js', 'subir.js']) fs.copyFileSync(r(f), path.join(out, f));
 fs.copyFileSync(r('web/launcher-api.js'), path.join(out, 'launcher-api.js'));
-for (const f of ['icon.png', 'icon.ico', 'liana.png']) fs.copyFileSync(r('assets/' + f), path.join(out, 'assets', f));
+for (const f of ['icon.png', 'icon.ico', 'liana.png', 'subir-favoritas.png', 'subir-baldosas.png', 'subir-reconecta.svg']) fs.copyFileSync(r('assets/' + f), path.join(out, 'assets', f));
 
 // ---- BB Hub en ventana aparte: las fuentes como data: (igual que dentro del juego)
 const face = (w, f) => `@font-face{font-family:"BB Baloo";font-style:normal;font-weight:${w};font-display:swap;src:url(data:font/woff2;base64,${vfs[f].data}) format("woff2")}`;

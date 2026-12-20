@@ -1,5 +1,14 @@
 # Cambios
 
+## 2.0.2
+
+- **Vuelve «Subir datos»**, con todo lo de la 1.9.4: dos cuentas guardadas en segundo plano (la de la baldosa blanca envía y la de la roja acepta), sin ventanas a la vista y siguiendo aunque apagues las pantallas.
+  - Siempre entra por Islas → Favoritas → tu isla → tu área. Si el área tiene contraseña la escribe sola (se guarda cifrada).
+  - Encuentra solo la baldosa roja y la blanca y las recuerda por área.
+  - Espera de cada dato: Beso 3100 ms, Flor 4900, Cóctel 8800. Si se cuelga «Enviado a», cancela, vuelve a enviar y sube un poco la espera; cuando va bien, vuelve poco a poco a tu valor.
+  - Si se va la conexión o hay mantenimiento, vuelve a entrar e ir a la isla. Si sale un CAPTCHA te trae esa ventana para que lo resuelvas.
+- Mientras una cuenta está subiendo datos no se puede abrir el juego con ella.
+
 ## 2.0.1
 
 - **El launcher descansa de verdad cuando no lo ves**: escondido, minimizado o en la bandeja, el fondo animado se para y WebView2 deja de dibujar y baja su memoria. Al volver sigue igual que lo dejaste. El juego no se para nunca.
@@ -13,7 +22,7 @@
   - **El ping se mide directamente** (sin abrir ping.exe cada vez).
 - **Todo lo tuyo se conserva**: perfiles, ajustes, Smart Bar, BB Hub, fondos y cuentas guardadas. La primera vez cada cuenta vuelve a entrar sola con su usuario y contraseña guardados.
 - **Más seguro**: cada ventana del juego solo puede leer la contraseña de su propia cuenta.
-- **«Subir datos» ya no está en el launcher.**
+- «Subir datos» no estaba en la 2.0.0 (vuelve en la 2.0.2).
 - Al instalar la 2.0 se quita sola la versión anterior.
 
 ## 1.9.4

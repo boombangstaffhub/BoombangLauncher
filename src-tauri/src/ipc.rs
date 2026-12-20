@@ -3,7 +3,7 @@
 //!
 //! Seguridad: las páginas del juego son de boombang.tv; solo pueden usar los canales que necesita el cliente
 //! (lista CANALES_JUEGO), y las contraseñas guardadas solo se entregan a la ventana de su propia cuenta.
-use crate::{autoclick, catalog, core, creds, discord, net, store, updater, wv};
+use crate::{autoclick, catalog, core, creds, discord, net, store, subir, updater, wv};
 use serde_json::{json, Value};
 use tauri::{Manager, WebviewWindow};
 
@@ -331,6 +331,9 @@ async fn dispatch(ch: &str, a: &[Value], own: Option<String>) -> Result<Value, S
     "profiles:hasSession" | "auth:has" => json!(creds::has(&id0)),
     "game:launch" => {
       let p = store::read_profiles().into_iter().find(|p| store::s(p.get("id")) == id0).ok_or("Perfil no encontrado.")?;
+      if subir::uses_profile(&id0) {
+        return Err(format!("{} está subiendo datos. Páralo en «Subir datos» antes de abrir el juego con esta cuenta.", store::s(p.get("name"))));
+      }
       core::create_game(&p)?;
       json!(true)
     }
@@ -339,6 +342,15 @@ async fn dispatch(ch: &str, a: &[Value], own: Option<String>) -> Result<Value, S
       json!(true)
     }
     "games:count" => json!(core::games_count()),
+
+    // ---- Subir datos (dos perfiles en segundo plano: uno envía y otro acepta)
+    "subir:get" => subir::get_data(),
+    "subir:save" => {
+      // Sin texto = no tocar la contraseña guardada (desde JS «undefined» llega como null).
+      subir::save(arg(a, 0), arg(a, 1).as_str().filter(|p| !p.is_empty()))
+    }
+    "subir:start" => subir::start(arg(a, 0), arg(a, 1).as_str()),
+    "subir:stop" => subir::stop(""),
 
     // ---- cuentas (usuario y contraseña guardados, cifrados con Windows)
     "auth:get" => {

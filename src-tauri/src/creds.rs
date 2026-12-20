@@ -47,9 +47,13 @@ pub fn clear(profile_id: &str) {
 }
 
 /// Cifra un texto suelto (lo mismo que safeStorage.encryptString) y lo devuelve en base64.
-#[allow(dead_code)]
 pub fn encrypt_string(text: &str) -> Option<String> {
   protect(text.as_bytes()).map(|b| format!("{V2_PREFIX}{}", B64.encode(b)))
+}
+
+/// Descifra un texto guardado con encrypt_string.
+pub fn decrypt_string(blob: &str) -> Option<String> {
+  decrypt(blob).and_then(|b| String::from_utf8(b).ok())
 }
 
 fn decrypt(blob: &str) -> Option<Vec<u8>> {

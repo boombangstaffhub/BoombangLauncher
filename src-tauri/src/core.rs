@@ -166,7 +166,7 @@ pub fn profile_data_dir(id: &str) -> PathBuf {
 }
 
 /// Opciones de Chromium para el juego: que no se frene detrás de otras ventanas (igual que en la 1.x).
-const GAME_BROWSER_ARGS: &str = "--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --disable-features=CalculateNativeWinOcclusion,msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required";
+pub const GAME_BROWSER_ARGS: &str = "--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --disable-features=CalculateNativeWinOcclusion,msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required";
 
 fn game_init_script(id: &str, name: &str) -> String {
   let argv = json!([format!("--bb-profile={id}"), format!("--bb-profile-name={}", urlencode(name))]);
@@ -419,6 +419,7 @@ pub fn show_launcher() {
 
 pub fn quit() {
   core().quitting.store(true, Ordering::Relaxed);
+  crate::subir::stop("saliendo");
   crate::autoclick::stop();
   crate::discord::quit();
   if let Some(t) = core().tray.lock().unwrap().take() {

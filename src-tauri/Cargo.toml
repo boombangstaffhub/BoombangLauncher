@@ -1,6 +1,6 @@
 [package]
 name = "boombang-launcher"
-version = "2.0.1"
+version = "2.0.2"
 description = "BoomBang Launcher"
 authors = ["boombangstaffhub"]
 edition = "2021"
@@ -26,13 +26,14 @@ chrono = { version = "0.4", default-features = false, features = ["clock"] }
 url = "2"
 open = "5"
 dirs = "5"
+png = "0.17"
 
 [target.'cfg(windows)'.dependencies]
 webview2-com = "0.39"
 windows = { version = "0.62", features = [
   "Win32_Foundation", "Win32_Security_Cryptography", "Win32_System_Memory", "Win32_UI_WindowsAndMessaging",
   "Win32_UI_Input_KeyboardAndMouse", "Win32_Graphics_Gdi", "Win32_NetworkManagement_IpHelper",
-  "Win32_Networking_WinSock", "Win32_System_Registry", "Win32_UI_HiDpi", "Win32_System_Threading", "Win32_Media"
+  "Win32_Networking_WinSock", "Win32_System_Registry", "Win32_UI_HiDpi", "Win32_System_Threading", "Win32_Media", "Win32_System_Power"
 ] }
 
 [profile.release]

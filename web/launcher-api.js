@@ -14,6 +14,7 @@
     launcher: { show: inv('launcher:show'), hide: inv('launcher:hide'), gamesOpen: inv('games:count'), onGames: on('games:count') },
     client: { openPanel: inv('client:open-panel') },
     app: { openExternal: inv('app:openExternal'), openPath: inv('app:openPath'), openDataFolder: inv('app:openDataFolder'), version: inv('app:version') },
+    subir: { get: inv('subir:get'), save: inv('subir:save'), start: inv('subir:start'), stop: inv('subir:stop'), onLog: on('subir:log'), onStatus: on('subir:status') },
     diagnostics: { get: inv('diagnostics:get') },
     alerts: { onChime: on('alerts:chime') },
     update: { check: inv('update:check'), apply: inv('update:apply'), onProgress: on('update:progress'), onAvailable: on('update:available') }
