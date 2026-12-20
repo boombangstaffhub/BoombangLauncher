@@ -1,5 +1,9 @@
 # Cambios
 
+## 2.0.6
+
+- Subir datos: las dos ventanas escondidas ya no están una encima de la otra; cada una tiene su sitio fuera de la pantalla.
+
 ## 2.0.5
 
 - Subir datos: la cuenta que recibe se quedaba con **su propia ficha abierta** (el cartel sale encima de su Keko y un clic de más la abría) y así ya no le salían más carteles. Ahora espera un poco tras aceptar y, si la ficha está abierta, la cierra.

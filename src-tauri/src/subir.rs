@@ -20,7 +20,10 @@ const MIN_ESPERA: i64 = 3100; // por debajo el juego cuelga los envíos
 const FILE: &str = "subir-datos.json";
 /// Las mismas opciones que el juego, más dibujar sin esperar al monitor (pantallas apagadas).
 const BOT_ARGS_EXTRA: &str = " --disable-gpu-vsync";
-const FAR: i32 = -32000; // fuera de la pantalla
+/// Fuera de la pantalla, cada una en su sitio (sin taparse) y lejos de -32000, que es donde Windows deja las minimizadas.
+fn far(role: &str) -> (i32, i32) {
+  if role == "emisor" { (-24000, -24000) } else { (-21000, -24000) }
+}
 
 /// (nombre, imagen del botón en la ficha, contador del juego, espera por defecto en ms: lo que aguanta sin colgarse)
 const GIFTS: [(&str, &str, &str, i64); 3] = [
@@ -407,14 +410,14 @@ impl Bot {
         wv::open_external(url.as_str());
         tauri::webview::NewWindowResponse::Deny
       });
-    b = if visible { b.center() } else { b.position(FAR as f64, FAR as f64) };
+    b = if visible { b.center() } else { b.position(far(self.role).0 as f64, far(self.role).1 as f64) };
     let w = b.build().map_err(|e| e.to_string())?;
     if let Some(icon) = core::app().default_window_icon() {
       let _ = w.set_icon(icon.clone());
     }
     wv::set_muted(&w, true);
     if !visible {
-      let _ = w.set_position(tauri::PhysicalPosition::new(FAR, FAR));
+      let _ = w.set_position(tauri::PhysicalPosition::new(far(self.role).0, far(self.role).1));
     }
     Ok(())
   }
@@ -426,7 +429,7 @@ impl Bot {
       let _ = w.unminimize();
       let _ = w.set_skip_taskbar(on);
       if on {
-        let _ = w.set_position(tauri::PhysicalPosition::new(FAR, FAR));
+        let _ = w.set_position(tauri::PhysicalPosition::new(far(self.role).0, far(self.role).1));
       } else {
         let _ = w.center();
         let _ = w.set_focus();

@@ -1,6 +1,6 @@
 [package]
 name = "boombang-launcher"
-version = "2.0.5"
+version = "2.0.6"
 description = "BoomBang Launcher"
 authors = ["boombangstaffhub"]
 edition = "2021"
