@@ -1,5 +1,9 @@
 # Cambios
 
+## 2.0.5
+
+- Subir datos: la cuenta que recibe se quedaba con **su propia ficha abierta** (el cartel sale encima de su Keko y un clic de más la abría) y así ya no le salían más carteles. Ahora espera un poco tras aceptar y, si la ficha está abierta, la cierra.
+
 ## 2.0.4
 
 - Subir datos: la cuenta que recibe da **un solo clic** al aceptar y espera a que se cierre el cartel. Antes seguía clicando en el mismo sitio y, tras el primer dato, ya no le llegaban más carteles. Si se le queda abierta una ficha, la cierra.

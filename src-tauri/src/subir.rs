@@ -513,6 +513,48 @@ impl Bot {
       }
     }
   }
+  /// ¿Tiene abierta su propia ficha (el panel de arriba a la derecha con su nombre)?
+  async fn own_ficha_open(&self) -> bool {
+    let names = json!([self.user, self.profile_name]).to_string();
+    self
+      .js(&format!(
+        "const names = {names}.map(n => String(n).toLowerCase());
+         return [...document.querySelectorAll('div,span,b,p,h1,h2,h3')].some(el => {{
+           if (!__vis(el) || el.children.length) return false;
+           const t = String(el.textContent || '').trim().toLowerCase();
+           if (!names.includes(t)) return false;
+           const r = el.getBoundingClientRect();
+           return r.x > innerWidth * 0.55 && r.y < innerHeight * 0.3;
+         }});"
+      ))
+      .await
+      == Some(Value::Bool(true))
+  }
+  /// Cierra su ficha: Escape; si no, un clic en el cielo (fuera de las baldosas, no camina); si no, en su Keko.
+  async fn close_own_ficha(&self) {
+    self.key_escape().await;
+    sleep(300).await;
+    if !self.own_ficha_open().await {
+      return;
+    }
+    let Some(st) = self.read().await else { return };
+    if let Some(cv) = st.cv.clone() {
+      self.click(cv.x + cv.w * 0.3, cv.y + 45.0 * cv.k).await;
+      sleep(300).await;
+      if !self.own_ficha_open().await {
+        return;
+      }
+    }
+    if let Some(m) = self.me(&st) {
+      if let Some(p) = Self::game_to_win(&st, (m.sx, m.sy)) {
+        self.click(p.0, p.1).await;
+        sleep(300).await;
+      }
+    }
+    if self.own_ficha_open().await {
+      self.log("warn", "No consigo cerrar su ficha.");
+    }
+  }
   async fn type_into(&self, pt: (f64, f64), text: &str) {
     self.click(pt.0, pt.1).await;
     sleep(150).await;
@@ -1133,6 +1175,7 @@ async fn main_loop(run: u64, e: Arc<Bot>, r: Arc<Bot>) {
     let r = r.clone();
     tauri::async_runtime::spawn(async move {
       let mut since: Option<Instant> = None;
+      let mut last_check = Instant::now();
       while alive(run) {
         let c = cfg();
         if mgr().paused.load(Ordering::Relaxed) || r.state() != "LISTO" {
@@ -1167,13 +1210,17 @@ async fn main_loop(run: u64, e: Arc<Bot>, r: Arc<Bot>) {
               break;
             }
           }
+          // El cartel sale encima de su Keko: tras cerrarse, un clic de más abriría su propia ficha.
+          sleep(600).await;
           continue;
         } else {
           since = None;
-          if r.has_img(r"/\/ficha\//i").await {
-            r.log("info", "Tenía una ficha abierta: la cierro para que le lleguen los carteles.");
-            r.key_escape().await;
-            sleep(400).await;
+          if last_check.elapsed() > Duration::from_millis(800) {
+            last_check = Instant::now();
+            if r.own_ficha_open().await {
+              r.log("info", "Tenía su ficha abierta (así no le salen los carteles): la cierro.");
+              r.close_own_ficha().await;
+            }
           }
         }
         sleep(store::num(c.get("clicR")).unwrap_or(70.0) as u64).await;
