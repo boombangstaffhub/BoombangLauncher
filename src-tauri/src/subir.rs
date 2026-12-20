@@ -459,12 +459,23 @@ impl Bot {
     let code = format!(
       "(async () => {{ {PAGE_HELPERS} const f0 = window.__bbFrames || 0; await new Promise(r => setTimeout(r, 1000));
         const imgs = [...document.querySelectorAll('img')].filter(i => /action\\//i.test(i.src)).map(i => i.src.split('/').pop() + (__vis(i) ? '' : ' (oculta)'));
-        return 'página ' + document.visibilityState + (document.hasFocus() ? ' con foco' : ' sin foco') + ', ' + ((window.__bbFrames || 0) - f0) + ' fps, botones: ' + (imgs.join(', ') || 'ninguno'); }})()"
+        const seen = [...new Set([...document.querySelectorAll('img')].filter(__vis).map(i => (i.src.split('?')[0].split('/').slice(-2).join('/'))))].slice(0, 12);
+        return 'página ' + document.visibilityState + (document.hasFocus() ? ' con foco' : ' sin foco') + ', ' + ((window.__bbFrames || 0) - f0) + ' fps, botones: ' + (imgs.join(', ') || 'ninguno') + ' · se ve: ' + (seen.join(', ') || 'nada'); }})()"
     );
     match tokio::time::timeout(Duration::from_secs(8), wv::eval_value(&w, &code)).await {
       Ok(Ok(v)) => v.as_str().unwrap_or("?").to_string(),
       _ => "no responde".into(),
     }
+  }
+
+  /// Guarda lo que se ve en esta cuenta en la carpeta de datos del launcher.
+  async fn snapshot(&self, name: &str) -> Option<String> {
+    let w = self.win()?;
+    let shot = wv::cdp(&w, "Page.captureScreenshot", json!({ "format": "png", "fromSurface": true })).await.ok()?;
+    let bytes = B64.decode(store::s(shot.get("data"))).ok()?;
+    let path = store::file(name);
+    std::fs::write(&path, bytes).ok()?;
+    Some(path.display().to_string())
   }
 
   async fn js(&self, code: &str) -> Option<Value> {
@@ -492,6 +503,13 @@ impl Bot {
     if let Some(w) = self.win() {
       for t in ["keyDown", "keyUp"] {
         let _ = wv::cdp(&w, "Input.dispatchKeyEvent", json!({ "type": t, "key": "Enter", "code": "Enter", "windowsVirtualKeyCode": 13, "text": if t == "keyDown" { "\r" } else { "" } })).await;
+      }
+    }
+  }
+  async fn key_escape(&self) {
+    if let Some(w) = self.win() {
+      for t in ["keyDown", "keyUp"] {
+        let _ = wv::cdp(&w, "Input.dispatchKeyEvent", json!({ "type": t, "key": "Escape", "code": "Escape", "windowsVirtualKeyCode": 27 })).await;
       }
     }
   }
@@ -953,7 +971,10 @@ pub fn start(cfg_in: &Value, zona_pass: Option<&str>) -> Value {
   if running() {
     return json!({ "ok": false, "message": "Ya está en marcha." });
   }
-  let merged = merge(&read_config(), cfg_in);
+  let mut merged = merge(&read_config(), cfg_in);
+  // Al empezar, cada dato vuelve a su espera (Beso 3100, Flor 4900, Cóctel 8800, o la que hayas escrito tú).
+  let base = normalize(&merged)["esperasBase"].clone();
+  merged["esperas"] = base;
   let c = write_config(&merged, zona_pass.filter(|p| !p.is_empty()));
   let profiles = store::read_profiles();
   let find = |k: &str| profiles.iter().find(|p| store::s(p.get("id")) == store::s(c.get(k))).cloned();
@@ -1137,8 +1158,23 @@ async fn main_loop(run: u64, e: Arc<Bot>, r: Arc<Bot>) {
           }
           let p = xy(&t["a"]);
           r.click(p.0, p.1).await;
+          // Un solo clic: espera a que el cartel se vaya. Si seguía clicando en el mismo sitio, el clic
+          // caía en la sala (o en el Keko del otro) y el juego dejaba de mostrar los siguientes carteles.
+          let until = Instant::now() + Duration::from_millis(1500);
+          while Instant::now() < until && alive(run) {
+            sleep(60).await;
+            if !r.has_img(r"/action\/aceptar\.svg/i").await {
+              break;
+            }
+          }
+          continue;
         } else {
           since = None;
+          if r.has_img(r"/\/ficha\//i").await {
+            r.log("info", "Tenía una ficha abierta: la cierro para que le lleguen los carteles.");
+            r.key_escape().await;
+            sleep(400).await;
+          }
         }
         sleep(store::num(c.get("clicR")).unwrap_or(70.0) as u64).await;
       }
@@ -1215,6 +1251,9 @@ async fn main_loop(run: u64, e: Arc<Bot>, r: Arc<Bot>) {
             if LAST_CARTEL.load(Ordering::Relaxed) < sent_at {
               sin_cartel += 1;
               r.log("warn", &format!("No me ha salido el cartel de aceptar ({sin_cartel}.ª vez seguida). Estado: {}.", r.diag().await));
+              if let Some(path) = r.snapshot("subir-recibe.png").await {
+                r.log("info", &format!("Captura de lo que ve: {path}"));
+              }
               if sin_cartel >= 3 {
                 sin_cartel = 0;
                 r.in_zone.store(false, Ordering::Relaxed);
@@ -1226,7 +1265,7 @@ async fn main_loop(run: u64, e: Arc<Bot>, r: Arc<Bot>) {
             // Se ha colgado: este dato necesita más espera. Sube 0,3 s (nunca baja de 3100) y se guarda.
             let mut nc = cfg();
             let before = nc["esperas"][&dato].as_i64().unwrap_or(MIN_ESPERA);
-            if before < 10000 {
+            if sin_cartel == 0 && before < 10000 {
               nc["esperas"][&dato] = json!((before + 300).min(10000));
               *m.cfg.lock().unwrap() = nc.clone();
               write_config(&nc, None);

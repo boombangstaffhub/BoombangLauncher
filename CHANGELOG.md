@@ -1,5 +1,12 @@
 # Cambios
 
+## 2.0.4
+
+- Subir datos: la cuenta que recibe da **un solo clic** al aceptar y espera a que se cierre el cartel. Antes seguía clicando en el mismo sitio y, tras el primer dato, ya no le llegaban más carteles. Si se le queda abierta una ficha, la cierra.
+- Al empezar, cada dato vuelve siempre a su espera (Beso 3100, Flor 4900, Cóctel 8800).
+- La espera ya no sube cuando el problema es que el cartel no llega (solo cuando de verdad va lento).
+- Si el cartel no llega, guarda una captura de lo que ve esa cuenta (subir-recibe.png en la carpeta de datos).
+
 ## 2.0.3
 
 - Subir datos: la cuenta que recibe ya no se queda parada después del primer dato. Las dos cuentas escondidas siguen «despiertas» y con el juego moviéndose aunque no se vean.
