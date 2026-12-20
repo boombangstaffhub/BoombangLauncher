@@ -1,5 +1,11 @@
 # Cambios
 
+## 2.0.3
+
+- Subir datos: la cuenta que recibe ya no se queda parada después del primer dato. Las dos cuentas escondidas siguen «despiertas» y con el juego moviéndose aunque no se vean.
+- Si a la que recibe no le sale el cartel de aceptar, lo explica en el registro y, a la tercera, le recarga el juego sola.
+- Arreglado el aviso «No se pudo abrir: ... already exists» al empezar.
+
 ## 2.0.2
 
 - **Vuelve «Subir datos»**, con todo lo de la 1.9.4: dos cuentas guardadas en segundo plano (la de la baldosa blanca envía y la de la roja acepta), sin ventanas a la vista y siguiendo aunque apagues las pantallas.

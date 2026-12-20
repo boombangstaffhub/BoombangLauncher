@@ -45,9 +45,10 @@ const PAGE_HELPERS: &str = r#"
 
 /// En segundo plano el juego no necesita más de ~12 imágenes por segundo: gasta mucho menos.
 const RAF_CAP: &str = r#"(()=>{try{if(window.__bbRafCap)return;window.__bbRafCap=1;const raf=window.requestAnimationFrame.bind(window);
-let q=[],id=0,last=0,armed=false;const MIN=1000/12;
-function pump(t){armed=false;last=t;const cbs=q;q=[];for(const c of cbs){try{c.f(t)}catch(e){}}}
-function arm(){if(armed)return;armed=true;const wait=Math.max(0,MIN-(performance.now()-last));setTimeout(()=>raf(pump),wait);}
+let q=[],id=0,last=0,armed=false,gen=0;const MIN=1000/12;window.__bbFrames=0;
+function pump(g){if(g!==gen||!armed)return;armed=false;const t=performance.now();last=t;window.__bbFrames++;const cbs=q;q=[];for(const c of cbs){try{c.f(t)}catch(e){}}}
+function arm(){if(armed)return;armed=true;const g=++gen;const wait=Math.max(0,MIN-(performance.now()-last));
+setTimeout(()=>{raf(()=>pump(g));setTimeout(()=>pump(g),120);},wait);}
 window.requestAnimationFrame=function(f){const i=++id;q.push({i,f});arm();return i;};
 window.cancelAnimationFrame=function(i){q=q.filter(x=>x.i!==i);};}catch(e){}})();"#;
 
@@ -203,6 +204,9 @@ fn mgr() -> &'static Mgr {
     awake: Mutex::new(None),
   })
 }
+
+/// Última vez (ms) que la cuenta que recibe vio el cartel de aceptar.
+static LAST_CARTEL: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
 
 fn cfg() -> Value {
   mgr().cfg.lock().unwrap().clone()
@@ -382,8 +386,9 @@ impl Bot {
 
   /// Abre su WebView2 con la sesión del perfil, fuera de la pantalla (o visible, para un CAPTCHA).
   fn open(&self, visible: bool) -> Result<(), String> {
-    if let Some(w) = self.win() {
-      let _ = w.destroy();
+    // Ya abierta: no se crea otra (daba «already exists» al abrir dos veces la misma cuenta).
+    if self.win().is_some() {
+      return Ok(());
     }
     self.visible.store(visible, Ordering::Relaxed);
     let dir = core::profile_data_dir(&self.profile_id);
@@ -437,6 +442,28 @@ impl Bot {
     self.log("info", &format!("Recargando el juego{}...", if reason.is_empty() { String::new() } else { format!(" ({reason})") }));
     if let Ok(u) = GAME_URL.parse() {
       let _ = w.navigate(u);
+    }
+  }
+
+  /// El juego se cree con foco y activo aunque la ventana esté escondida (si no, Windows puede dormirlo).
+  async fn wake(&self) {
+    if let Some(w) = self.win() {
+      let _ = wv::cdp(&w, "Emulation.setFocusEmulationEnabled", json!({ "enabled": true })).await;
+      let _ = wv::cdp(&w, "Page.setWebLifecycleState", json!({ "state": "active" })).await;
+    }
+  }
+
+  /// Qué ve esta cuenta ahora mismo (para el registro cuando algo no llega).
+  async fn diag(&self) -> String {
+    let Some(w) = self.win() else { return "sin ventana".into() };
+    let code = format!(
+      "(async () => {{ {PAGE_HELPERS} const f0 = window.__bbFrames || 0; await new Promise(r => setTimeout(r, 1000));
+        const imgs = [...document.querySelectorAll('img')].filter(i => /action\\//i.test(i.src)).map(i => i.src.split('/').pop() + (__vis(i) ? '' : ' (oculta)'));
+        return 'página ' + document.visibilityState + (document.hasFocus() ? ' con foco' : ' sin foco') + ', ' + ((window.__bbFrames || 0) - f0) + ' fps, botones: ' + (imgs.join(', ') || 'ninguno'); }})()"
+    );
+    match tokio::time::timeout(Duration::from_secs(8), wv::eval_value(&w, &code)).await {
+      Ok(Ok(v)) => v.as_str().unwrap_or("?").to_string(),
+      _ => "no responde".into(),
     }
   }
 
@@ -750,11 +777,13 @@ impl Bot {
         if tiles_ok {
           let m = self.read().await.and_then(|s| self.me(&s));
           if m.map(|m| (m.x, m.y) == self.tile()).unwrap_or(false) {
+            self.wake().await;
             self.set_state("LISTO");
             return true;
           }
           self.set_state("CAMINANDO");
           if self.walk_to_tile(run).await {
+            self.wake().await;
             self.set_state("LISTO");
             return true;
           }
@@ -974,16 +1003,10 @@ pub fn start(cfg_in: &Value, zona_pass: Option<&str>) -> Value {
   if let Err(err) = r.open(false) {
     r.log("fail", &format!("No se pudo abrir: {err}"));
   }
-  let e2 = e.clone();
-  tauri::async_runtime::spawn(async move {
-    sleep(2000).await;
-    if alive(run) {
-      e2.log("info", &format!("Conectando con {}...", e2.profile_name));
-      if let Err(err) = e2.open(false) {
-        e2.log("fail", &format!("No se pudo abrir: {err}"));
-      }
-    }
-  });
+  e.log("info", &format!("Conectando con {}...", e.profile_name));
+  if let Err(err) = e.open(false) {
+    e.log("fail", &format!("No se pudo abrir: {err}"));
+  }
   push_status();
   tauri::async_runtime::spawn(main_loop(run, e, r));
   json!({ "ok": true })
@@ -1100,6 +1123,7 @@ async fn main_loop(run: u64, e: Arc<Bot>, r: Arc<Bot>) {
           .js("const a = __byImg(/action\\/aceptar\\.svg/i); const x = __byImg(/action\\/cancelar\\.svg/i); return a ? { a: __center(a), x: x ? __center(x) : null } : null;")
           .await;
         if let Some(t) = t.filter(|t| t.is_object()) {
+          LAST_CARTEL.store(now_ms(), Ordering::Relaxed);
           let atasco = store::num(c.get("atascoR")).unwrap_or(120.0);
           let start = *since.get_or_insert_with(Instant::now);
           let xy = |v: &Value| (store::num(v.get("x")).unwrap_or(0.0), store::num(v.get("y")).unwrap_or(0.0));
@@ -1131,6 +1155,7 @@ async fn main_loop(run: u64, e: Arc<Bot>, r: Arc<Bot>) {
       let (mut prev_env, mut cancelled) = (false, false);
       let (mut no_ficha, mut ok_streak) = (0u32, 0u32);
       let mut next_allowed = Instant::now();
+      let mut sin_cartel = 0u32;
       while alive(run) {
         let m = mgr();
         if m.paused.load(Ordering::Relaxed) || e.state() != "LISTO" || r.state() != "LISTO" {
@@ -1167,6 +1192,7 @@ async fn main_loop(run: u64, e: Arc<Bot>, r: Arc<Bot>) {
           } else {
             ok_streak = 0;
           }
+          sin_cartel = 0;
           log("dato", &format!("Dato #{n} ({dato})"), "");
           push_status();
         }
@@ -1184,7 +1210,19 @@ async fn main_loop(run: u64, e: Arc<Bot>, r: Arc<Bot>) {
             cancelled = true;
             ok_streak = 0;
             e.click_text("Cancelar").await;
+            let sent_at = now_ms() - start.elapsed().as_millis() as i64;
             enviado_since = None;
+            if LAST_CARTEL.load(Ordering::Relaxed) < sent_at {
+              sin_cartel += 1;
+              r.log("warn", &format!("No me ha salido el cartel de aceptar ({sin_cartel}.ª vez seguida). Estado: {}.", r.diag().await));
+              if sin_cartel >= 3 {
+                sin_cartel = 0;
+                r.in_zone.store(false, Ordering::Relaxed);
+                r.reload("no le llegan los datos").await;
+              }
+            } else {
+              sin_cartel = 0;
+            }
             // Se ha colgado: este dato necesita más espera. Sube 0,3 s (nunca baja de 3100) y se guarda.
             let mut nc = cfg();
             let before = nc["esperas"][&dato].as_i64().unwrap_or(MIN_ESPERA);
