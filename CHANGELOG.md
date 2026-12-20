@@ -1,5 +1,10 @@
 # Cambios
 
+## 2.1.1
+
+- Subir datos: las dos ventanas escondidas están más separadas y, si Windows las mueve, vuelven solas a su sitio (nunca una encima de la otra).
+- Vuelve el arreglo de la 2.0.5 que se quitó en la 2.1.0, ahora sin avisos: si a la cuenta que recibe se le abre su propia ficha, se cierra sola.
+
 ## 2.1.0
 
 - **Vuelve «Subir datos»**, con todo lo de la 1.9.4: dos cuentas guardadas en segundo plano (la de la baldosa blanca envía y la de la roja acepta), sin ventanas a la vista y siguiendo aunque apagues las pantallas.

@@ -22,7 +22,7 @@ const FILE: &str = "subir-datos.json";
 const BOT_ARGS_EXTRA: &str = " --disable-gpu-vsync";
 /// Fuera de la pantalla, cada una en su sitio (sin taparse) y lejos de -32000, que es donde Windows deja las minimizadas.
 fn far(role: &str) -> (i32, i32) {
-  if role == "emisor" { (-24000, -24000) } else { (-21000, -24000) }
+  if role == "emisor" { (-26000, -24000) } else { (-20000, -18000) }
 }
 
 /// (nombre, imagen del botón en la ficha, contador del juego, espera por defecto en ms: lo que aguanta sin colgarse)
@@ -437,6 +437,19 @@ impl Bot {
     }
   }
 
+  /// Escondida, cada una en su sitio: si Windows la ha movido (o quedan una encima de otra), vuelve a su sitio.
+  fn keep_place(&self) {
+    if self.visible.load(Ordering::Relaxed) {
+      return;
+    }
+    if let Some(w) = self.win() {
+      let (x, y) = far(self.role);
+      if w.outer_position().map(|p| (p.x - x).abs() > 4 || (p.y - y).abs() > 4).unwrap_or(false) {
+        let _ = w.set_position(tauri::PhysicalPosition::new(x, y));
+      }
+    }
+  }
+
   async fn reload(&self, reason: &str) {
     let Some(w) = self.win() else { return };
     self.in_zone.store(false, Ordering::Relaxed);
@@ -481,6 +494,52 @@ impl Bot {
     if let Some(w) = self.win() {
       for t in ["keyDown", "keyUp"] {
         let _ = wv::cdp(&w, "Input.dispatchKeyEvent", json!({ "type": t, "key": "Enter", "code": "Enter", "windowsVirtualKeyCode": 13, "text": if t == "keyDown" { "\r" } else { "" } })).await;
+      }
+    }
+  }
+  async fn key_escape(&self) {
+    if let Some(w) = self.win() {
+      for t in ["keyDown", "keyUp"] {
+        let _ = wv::cdp(&w, "Input.dispatchKeyEvent", json!({ "type": t, "key": "Escape", "code": "Escape", "windowsVirtualKeyCode": 27 })).await;
+      }
+    }
+  }
+  /// ¿Tiene abierta su propia ficha (el panel de arriba a la derecha con su nombre)?
+  async fn own_ficha_open(&self) -> bool {
+    let names = json!([self.user, self.profile_name]).to_string();
+    self
+      .js(&format!(
+        "const names = {names}.map(n => String(n).toLowerCase());
+         return [...document.querySelectorAll('div,span,b,p,h1,h2,h3')].some(el => {{
+           if (!__vis(el) || el.children.length) return false;
+           const t = String(el.textContent || '').trim().toLowerCase();
+           if (!names.includes(t)) return false;
+           const r = el.getBoundingClientRect();
+           return r.x > innerWidth * 0.55 && r.y < innerHeight * 0.3;
+         }});"
+      ))
+      .await
+      == Some(Value::Bool(true))
+  }
+  /// Cierra su ficha: Escape; si no, un clic en el cielo (fuera de las baldosas, no camina); si no, en su Keko.
+  async fn close_own_ficha(&self) {
+    self.key_escape().await;
+    sleep(300).await;
+    if !self.own_ficha_open().await {
+      return;
+    }
+    let Some(st) = self.read().await else { return };
+    if let Some(cv) = st.cv.clone() {
+      self.click(cv.x + cv.w * 0.3, cv.y + 45.0 * cv.k).await;
+      sleep(300).await;
+      if !self.own_ficha_open().await {
+        return;
+      }
+    }
+    if let Some(m) = self.me(&st) {
+      if let Some(p) = Self::game_to_win(&st, (m.sx, m.sy)) {
+        self.click(p.0, p.1).await;
+        sleep(300).await;
       }
     }
   }
@@ -721,6 +780,7 @@ impl Bot {
         sleep(1000).await;
         continue;
       };
+      self.keep_place();
       if st.captcha {
         self.set_state("CAPTCHA");
         if !self.visible.load(Ordering::Relaxed) {
@@ -1104,6 +1164,7 @@ async fn main_loop(run: u64, e: Arc<Bot>, r: Arc<Bot>) {
     let r = r.clone();
     tauri::async_runtime::spawn(async move {
       let mut since: Option<Instant> = None;
+      let mut last_check = Instant::now();
       while alive(run) {
         let c = cfg();
         if mgr().paused.load(Ordering::Relaxed) || r.state() != "LISTO" {
@@ -1143,6 +1204,13 @@ async fn main_loop(run: u64, e: Arc<Bot>, r: Arc<Bot>) {
           continue;
         } else {
           since = None;
+          // Si se le ha abierto su propia ficha, no le salen los carteles: se cierra sin avisar.
+          if last_check.elapsed() > Duration::from_millis(800) {
+            last_check = Instant::now();
+            if r.own_ficha_open().await {
+              r.close_own_ficha().await;
+            }
+          }
         }
         sleep(store::num(c.get("clicR")).unwrap_or(70.0) as u64).await;
       }
