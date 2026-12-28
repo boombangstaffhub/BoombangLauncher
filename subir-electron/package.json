@@ -1,0 +1,15 @@
+{
+  "name": "bb-subir-datos",
+  "productName": "BBSubirDatos",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Motor de «Subir datos» del BoomBang Launcher (el mismo de la 1.9.4, en Electron).",
+  "main": "main.js",
+  "scripts": {
+    "pack": "electron-packager . BBSubirDatos --platform=win32 --arch=x64 --out=dist --overwrite --asar --icon=../assets/icon.ico --ignore=^/dist"
+  },
+  "devDependencies": {
+    "@electron/packager": "^18.3.6",
+    "electron": "^39.0.0"
+  }
+}

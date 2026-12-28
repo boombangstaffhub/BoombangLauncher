@@ -17,7 +17,54 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Motor de «Subir datos» (Electron, el de la 1.9.4). Solo se construye cuando cambia subir-electron/VERSION:
+  # va en su propia pre-release «motor-subir-X» y el launcher lo descarga la primera vez que se usa.
+  motor:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: ¿Hace falta?
+        id: m
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          V=$(tr -d '[:space:]' < subir-electron/VERSION)
+          echo "v=$V" >> "$GITHUB_OUTPUT"
+          if gh release view "motor-subir-$V" --json assets --jq '.assets[].name' 2>/dev/null | grep -qx 'BBSubirDatos-win-x64.zip'; then
+            echo "El motor $V ya está publicado."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            gh release view "motor-subir-$V" >/dev/null 2>&1 && gh release delete "motor-subir-$V" --yes --cleanup-tag
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Construir y publicar el motor
+        if: steps.m.outputs.skip == 'false'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          V="${{ steps.m.outputs.v }}"
+          cd subir-electron
+          npm ci --no-audit --no-fund
+          npm run pack
+          cd dist/BBSubirDatos-win32-x64
+          7z a -tzip -mx=7 ../../BBSubirDatos-win-x64.zip . > /dev/null
+          cd ../..
+          ls -la BBSubirDatos-win-x64.zip
+          gh release create "motor-subir-$V" --prerelease --title "Motor de Subir datos $V" \
+            --notes "Lo descarga el BoomBang Launcher la primera vez que se usa «Subir datos». No hace falta bajarlo a mano." \
+            --target "$GITHUB_SHA" BBSubirDatos-win-x64.zip
+
   build:
+    needs: motor
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4

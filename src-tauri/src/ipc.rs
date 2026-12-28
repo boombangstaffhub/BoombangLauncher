@@ -349,7 +349,7 @@ async fn dispatch(ch: &str, a: &[Value], own: Option<String>) -> Result<Value, S
       // Sin texto = no tocar la contraseña guardada (desde JS «undefined» llega como null).
       subir::save(arg(a, 0), arg(a, 1).as_str().filter(|p| !p.is_empty()))
     }
-    "subir:start" => subir::start(arg(a, 0), arg(a, 1).as_str()),
+    "subir:start" => subir::start(arg(a, 0), arg(a, 1).as_str()).await,
     "subir:stop" => subir::stop(""),
 
     // ---- cuentas (usuario y contraseña guardados, cifrados con Windows)

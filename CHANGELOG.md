@@ -1,5 +1,12 @@
 # Cambios
 
+## 2.2.0
+
+- **«Subir datos» vuelve a funcionar con el motor de la 1.9.4** (Electron), el que no daba fallos. El resto del launcher sigue siendo el nuevo, ligero.
+  - La primera vez que pulses Empezar, el launcher descarga el motor (unos 100 MB, una sola vez). Luego arranca al instante.
+  - Se abre al empezar y se cierra al parar o al cerrar el launcher: no gasta nada cuando no lo usas.
+  - Misma pantalla, mismos ajustes y mismo registro de siempre. Las cuentas vuelven a iniciar sesión solas la primera vez.
+
 ## 2.1.1
 
 - Subir datos: las dos ventanas escondidas están más separadas y, si Windows las mueve, vuelven solas a su sitio (nunca una encima de la otra).
